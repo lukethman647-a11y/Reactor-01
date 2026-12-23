@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REACTOR-01 — Facility Simulator</title>
+<style>
+:root{
+  --bg:#080d13;--panel:#101a24;--panel2:#142230;--line:#263b4d;
+  --text:#e8f1f8;--muted:#91a6b8;--cyan:#51d9e8;--green:#61e6a3;
+  --amber:#ffc45c;--red:#ff6677;--shadow:0 12px 32px #0006;
+  --accent:var(--cyan);
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% -20%,#163347 0%,var(--bg) 58%);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
+body.theme-deep{--bg:#070b1b;--panel:#10172b;--panel2:#18213a;--line:#303e64;--accent:#8da8ff}
+body.theme-orange{--bg:#170d08;--panel:#24160f;--panel2:#352015;--line:#60402b;--accent:#ff9b52}
+body.theme-arctic{--bg:#08151b;--panel:#10242c;--panel2:#17313b;--line:#2c5360;--accent:#8be8ff}
+body.theme-lab{--bg:#101018;--panel:#191a27;--panel2:#222438;--line:#41435f;--accent:#c0a5ff}
+body.theme-emerald{--bg:#06140f;--panel:#0d2119;--panel2:#143126;--line:#285340;--accent:#64edb1}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:9px;background:#1a2a38;color:var(--text);padding:9px 12px;transition:background .15s,border-color .15s,transform .08s}
+button:hover{background:#263e50;border-color:var(--accent)}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.primary{background:#123a46;border-color:#287c8a;color:#c9fbff}
+button.danger{background:#421d27;border-color:#813747;color:#ffdce1}
+button.small{padding:6px 9px;font-size:13px}
+button.active{outline:2px solid var(--accent)}
+header{max-width:1280px;margin:auto;padding:22px 22px 12px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border:2px solid var(--accent);border-radius:50%;display:grid;place-items:center;color:var(--accent);font-weight:900;box-shadow:0 0 22px color-mix(in srgb,var(--accent),transparent 65%)}
+h1{font-size:clamp(20px,3vw,27px);letter-spacing:.11em;margin:0}
+.subtitle{color:var(--muted);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.topstats{display:flex;gap:8px;flex-wrap:wrap}
+.pill{background:var(--panel);border:1px solid var(--line);padding:7px 11px;border-radius:999px;color:var(--muted);font-size:13px}
+.pill b{color:var(--text);font-variant-numeric:tabular-nums}
+main{max-width:1280px;margin:auto;padding:8px 22px 36px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,.85fr);gap:16px}
+.panel{background:linear-gradient(145deg,var(--panel),color-mix(in srgb,var(--panel),#000 12%));border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);padding:16px;min-width:0}
+.panel h2{margin:0 0 12px;font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.panel h3{margin:0;font-size:14px}
+.leftcol,.rightcol{display:grid;gap:16px;align-content:start}
+.readouts{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.readout{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:11px}
+.readout .name{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.09em}
+.readout .value{font-size:24px;font-weight:750;margin:3px 0;font-variant-numeric:tabular-nums}
+.readout .unit{font-size:11px;color:var(--muted)}
+.meter{height:7px;border-radius:99px;background:#263543;overflow:hidden;margin-top:8px}
+.meter>i{display:block;height:100%;width:0;background:var(--green);border-radius:99px;transition:width .25s,background .25s}
+.system-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.system{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.system-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.system-name{font-weight:700}
+.system-state{font-size:11px;color:var(--muted)}
+.output{font-size:25px;font-weight:800;margin:7px 0 2px;font-variant-numeric:tabular-nums}
+.controls{display:flex;gap:7px;margin-top:10px}
+.controls button{flex:1;min-height:42px;font-size:17px;font-weight:700}
+.system-note{font-size:11px;color:var(--muted);margin-top:7px;min-height:16px}
+.statusline{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px;box-shadow:0 0 10px currentColor}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.eventbox{border:1px solid #6b542d;background:linear-gradient(110deg,#3b2b15,#211c17);border-radius:11px;padding:12px}
+.eventbox.good{border-color:#286b50;background:linear-gradient(110deg,#123b2b,#14241e)}
+.eventbox.bad{border-color:#753342;background:linear-gradient(110deg,#401b27,#241820)}
+.eventtitle{font-weight:800;margin-bottom:3px}
+.eventdesc{color:#d2c4ae;font-size:12px}
+.levelbar{height:8px;background:#263543;border-radius:99px;overflow:hidden;margin:9px 0}
+.levelbar i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s}
+.objective{font-size:13px;color:var(--muted)}
+.objective b{color:var(--text)}
+.upgrade-list,.shop-list{display:grid;gap:9px}
+.upgrade,.shopitem{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.upgrade p,.shopitem p{margin:3px 0 0;color:var(--muted);font-size:11px}
+.tier{color:var(--accent);font-size:12px;font-weight:700;white-space:nowrap}
+.log{height:190px;overflow:auto;background:#080e14;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+.log div{border-bottom:1px solid #ffffff0b;padding:3px 0;color:#b8c8d4}
+.log .warn{color:#ffc45c}.log .bad{color:#ff8290}.log .good{color:#6ee6ac}
+.airow{display:flex;gap:8px}.airow input{min-width:0;flex:1;background:#0a1119;border:1px solid var(--line);border-radius:9px;padding:10px;color:var(--text)}
+.aianswer{font-size:12px;color:var(--muted);margin-top:8px;min-height:34px}
+.footer{max-width:1280px;margin:auto;padding:0 22px 22px;color:#71889b;font-size:11px;text-align:center}
+.overlay{position:fixed;inset:0;background:#03070bd9;display:none;place-items:center;padding:18px;z-index:5}
+.overlay.show{display:grid}
+.modal{max-width:480px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:var(--shadow)}
+.modal h2{margin-top:0;color:var(--accent)}
+.modal p{color:var(--muted)}
+@media(max-width:850px){main{grid-template-columns:1fr}.readouts{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){header{padding:16px 13px 8px}main{padding:8px 13px 25px}.system-grid{grid-template-columns:1fr}.panel{padding:13px}.topstats{width:100%}.pill{flex:1;text-align:center}.readout .value{font-size:21px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">R1</div><div><h1>REACTOR-01</h1><div class="subtitle">Facility management simulator · build 0.9</div></div></div>
+  <div class="topstats">
+    <div class="pill">LEVEL <b id="levelTop">1</b>/20</div>
+    <div class="pill">CREDITS <b id="creditsTop">0</b></div>
+    <div class="pill">RESEARCH <b id="rpTop">0</b> RP</div>
+  </div>
+</header>
+<main>
+<section class="leftcol">
+  <div class="panel">
+    <div class="statusline"><span><i class="dot" id="statusDot"></i><b id="runStatus">SYSTEM ONLINE</b></span><span id="clock">00:00</span></div>
+    <div class="readouts" style="margin-top:13px">
+      <div class="readout"><div class="name">Core temperature</div><div class="value" id="heatVal">32</div><div class="unit">°C · simulated</div><div class="meter"><i id="heatBar"></i></div></div>
+      <div class="readout"><div class="name">Grid power</div><div class="value" id="powerVal">72</div><div class="unit">energy units</div><div class="meter"><i id="powerBar"></i></div></div>
+      <div class="readout"><div class="name">Pressure</div><div class="value" id="pressureVal">28</div><div class="unit">pressure index</div><div class="meter"><i id="pressureBar"></i></div></div>
+      <div class="readout"><div class="name">Stability</div><div class="value" id="stabilityVal">94</div><div class="unit">integrity %</div><div class="meter"><i id="stabilityBar"></i></div></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Facility systems</h2>
+    <div class="system-grid" id="systems"></div>
+  </div>
+  <div class="panel">
+    <h2>Operations</h2>
+    <div class="actions">
+      <button class="primary" id="pauseBtn">Ⅱ Pause</button>
+      <button id="purgeBtn" class="danger">Emergency purge · 1 use</button>
+      <button id="saveBtn">Save now</button>
+      <button id="newRunBtn">New campaign</button>
+    </div>
+    <p class="objective" id="purgeInfo" style="margin-bottom:0">Emergency purge reduces heat but temporarily increases pressure. Use wisely.</p>
+  </div>
+  <div class="panel">
+    <h2>Facility event</h2>
+    <div id="eventBox" class="eventbox good"><div class="eventtitle" id="eventTitle">All systems nominal</div><div class="eventdesc" id="eventDesc">No active event. Keep the facility balanced.</div></div>
+  </div>
+  <div class="panel">
+    <h2>Operations log</h2>
+    <div class="log" id="log" aria-live="polite"></div>
+  </div>
+</section>
+<aside class="rightcol">
+  <div class="panel">
+    <h2>Campaign objective</h2>
+    <h3 id="objectiveTitle">Stabilise the facility</h3>
+    <div class="levelbar"><i id="objectiveBar"></i></div>
+    <div class="objective" id="objectiveText">Keep temperature below 70 and stability above 55 for 60 seconds.</div>
+    <div class="statusline" style="margin-top:10px"><span>Time remaining</span><b id="timeLeft">60s</b></div>
+  </div>
+  <div class="panel">
+    <h2>Research upgrades</h2>
+    <div class="upgrade-list" id="upgrades"></div>
+  </div>
+  <div class="panel">
+    <h2>Supply shop</h2>
+    <div class="shop-list" id="shop"></div>
+  </div>
+  <div class="panel">
+    <h2>ORION assistant</h2>
+    <div class="airow"><input id="aiInput" maxlength="100" placeholder="Ask: status, heat, power, pressure…"><button class="primary" id="askBtn">Ask</button></div>
+    <div class="aianswer" id="aiAnswer">ORION online. Ask for a facility report or a specific reading.</div>
+  </div>
+</aside>
+</main>
+<div class="footer">REACTOR-01 is a fictional management game. Its meters and systems are game mechanics, not real-world engineering guidance. Progress is saved locally in this browser.</div>
+<div class="overlay" id="modalOverlay"><div class="modal"><h2 id="modalTitle">Campaign ended</h2><p id="modalText"></p><div class="actions"><button class="primary" id="modalRestart">Start new campaign</button><button id="modalClose">Close report</button></div></div></div>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
+const fmt = n => Math.round(n).toString();
+const systems = [
+ {id:"coolant",name:"Coolant circulation",out:65,desc:"Reduces core temperature.",role:"coolant"},
+ {id:"containment",name:"Containment field",out:70,desc:"Protects facility stability.",role:"containment"},
+ {id:"pressure",name:"Pressure regulator",out:55,desc:"Keeps pressure balanced.",role:"pressure"},
+ {id:"generator",name:"Power generator",out:65,desc:"Produces energy for the facility.",role:"generator"},
+ {id:"ventilation",name:"Ventilation array",out:60,desc:"Helps remove accumulated heat.",role:"ventilation"},
+ {id:"shield",name:"Thermal shield",out:55,desc:"Reduces thermal strain.",role:"shield"}
+];
+const upgradeDefs = [
+ {id:"cooling",name:"Cooling efficiency",desc:"Coolant removes more heat.",max:8},
+ {id:"contain",name:"Containment reinforcement",desc:"Improves stability protection.",max:8},
+ {id:"pressure",name:"Pressure calibration",desc:"Reduces pressure swings.",max:8},
+ {id:"generator",name:"Generator optimisation",desc:"More power from generator output.",max:8},
+ {id:"savings",name:"Energy conservation",desc:"Reduces system energy use.",max:8}
+];
+const themes = [
+ {id:"standard",name:"Standard facility",cost:0},
+ {id:"deep",name:"Deep space",cost:30},
+ {id:"orange",name:"Industrial orange",cost:40},
+ {id:"arctic",name:"Arctic reactor",cost:50},
+ {id:"lab",name:"Research laboratory",cost:65},
+ {id:"emerald",name:"Emerald core",cost:80}
+];
+const objectives = [
+ {title:"Stabilise the facility",text:"Keep temperature below 70 and stability above 55.",check:s=>s.heat<70&&s.stability>55},
+ {title:"Maintain grid output",text:"Keep power above 45 while temperature stays below 78.",check:s=>s.power>45&&s.heat<78},
+ {title:"Pressure management",text:"Keep pressure between 20 and 75.",check:s=>s.pressure>=20&&s.pressure<=75},
+ {title:"Containment integrity",text:"Keep stability above 70.",check:s=>s.stability>70},
+ {title:"Efficient operations",text:"Keep power above 55 and heat below 72.",check:s=>s.power>55&&s.heat<72}
+];
+const freshState = () => ({
+ level:1,credits:35,rp:5,heat:32,power:72,pressure:28,stability:94,
+ seconds:0,levelSeconds:60,paused:false,over:false,won:false,purgeUsed:false,
+ upgrades:{cooling:0,contain:0,pressure:0,generator:0,savings:0},
+ owned:["standard"],theme:"standard",event:null,eventLeft:0,eventClock:18,
+ rpClock:0,creditClock:0,elapsed:0,objectiveProgress:0,log:[],best:1
+});
+let s = freshState();
+let timer = null;
+const saveKey = "reactor01_save_v09";
+function log(message,type="") {
+ const stamp = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+ s.log.unshift({stamp,message,type});
+ s.log = s.log.slice(0,45);
+ renderLog();
+}
+function renderLog(){
+ $("log").innerHTML = s.log.map(x=>`<div class="${x.type}">[${x.stamp}] ${escapeHtml(x.message)}</div>`).join("");
+}
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function themeApply(){document.body.className=s.theme==="standard"?"":"theme-"+s.theme;}
+function activeEvent(){return s.event && s.eventLeft>0?s.event:null;}
+function startEvent(){
+ const events=[
+  {id:"coolant",name:"Coolant efficiency boost",desc:"Cooling output is temporarily stronger.",good:true,duration:14},
+  {id:"surge",name:"Grid power surge",desc:"Power rises, but the facility gains extra heat.",good:false,duration:12},
+  {id:"fracture",name:"Containment micro-fracture",desc:"Stability is under additional strain.",good:false,duration:14},
+  {id:"pressure",name:"Pressure fluctuation",desc:"Pressure is moving unpredictably.",good:false,duration:12},
+  {id:"vent",name:"Ventilation bonus",desc:"Ventilation is temporarily more effective.",good:true,duration:14},
+  {id:"supply",name:"Supply cache discovered",desc:"A small cache of credits and research has arrived.",good:true,duration:1},
+  {id:"strain",name:"System strain",desc:"All systems consume a little more energy.",good:false,duration:12},
+  {id:"calm",name:"Stable operating window",desc:"Heat and pressure are temporarily easier to manage.",good:true,duration:12}
+ ];
+ const e=events[Math.floor(Math.random()*events.length)];
+ s.event=e.id;s.eventLeft=e.duration;
+ if(e.id==="supply"){s.credits+=12;s.rp+=2;}
+ log("EVENT: "+e.name,e.good?"good":"warn");
+}
+function eventInfo(){
+ const map={
+ coolant:["Coolant efficiency boost","Cooling output is temporarily stronger.",true],
+ surge:["Grid power surge","Power rises, but the facility gains extra heat.",false],
+ fracture:["Containment micro-fracture","Stability is under additional strain.",false],
+ pressure:["Pressure fluctuation","Pressure is moving unpredictably.",false],
+ vent:["Ventilation bonus","Ventilation is temporarily more effective.",true],
+ supply:["Supply cache discovered","A small cache of credits and research has arrived.",true],
+ strain:["System strain","All systems consume a little more energy.",false],
+ calm:["Stable operating window","Heat and pressure are temporarily easier to manage.",true]
+ };
+ return map[s.event]||["All systems nominal","No active event. Keep the facility balanced.",true];
+}
+function simulate(){
+ if(s.paused||s.over)return;
+ s.seconds++;s.elapsed++;s.levelSeconds--;
+ s.rpClock++;s.creditClock++;s.eventClock++;
+ const get=id=>systems.find(x=>x.id===id).out;
+ const coolant=get("coolant"),contain=get("containment"),reg=get("pressure"),gen=get("generator"),vent=get("ventilation"),shield=get("shield");
+ const up=s.upgrades;
+ const ev=s.event;
+ let production=gen*.72*(1+up.generator*.055);
+ let usage=(coolant*.19+contain*.14+reg*.12+vent*.16+shield*.13)*(1-up.savings*.035);
+ if(ev==="strain")usage*=1.22;
+ s.power=clamp(s.power+production*.055-usage*.055,0,120);
+ let heatGain=.42+(s.level*.018)+(gen*.004)+(Math.max(0,65-s.power)*.004) - (coolant*.006*(1+up.cooling*.12)) - (vent*.003) - (shield*.002);
+ if(ev==="coolant")heatGain-=.22;
+ if(ev==="vent")heatGain-=.12;
+ if(ev==="surge")heatGain+=.25;
+ if(ev==="calm")heatGain-=.08;
+ s.heat=clamp(s.heat+heatGain,0,120);
+ let pressureChange=.09+(s.level*.006)+(gen*.0008)-(reg*.0024*(1+up.pressure*.11))+(s.heat>75?.11:0);
+ if(ev==="pressure")pressureChange+=Math.random()*.55-.18;
+ if(ev==="calm")pressureChange-=.06;
+ s.pressure=clamp(s.pressure+pressureChange,0,120);
+ let stabilityChange=(contain*.0018*(1+up.contain*.13))-.035-(s.level*.004)-(s.heat>75?.12:0)-(s.pressure>75?.09:0);
+ if(ev==="fracture")stabilityChange-=.42;
+ s.stability=clamp(s.stability+stabilityChange,0,100);
+ if(s.power<15){s.heat+=.12;s.stability-=.08;}
+ if(s.rpClock>=20){s.rpClock=0;s.rp+=1;}
+ if(s.creditClock>=15){s.creditClock=0;s.credits+=2;}
+ if(s.eventLeft>0){s.eventLeft--;if(s.eventLeft===0){log("Event cleared.");s.event=null;}}
+ if(s.eventClock>=25){s.eventClock=0;if(!s.event)startEvent();}
+ const objective=objectives[(s.level-1)%objectives.length];
+ if(objective.check(s))s.objectiveProgress++;else s.objectiveProgress=0;
+ if(s.objectiveProgress>=12){
+   const reward=8+s.level*2;s.credits+=reward;s.rp+=2;
+   log(`Objective completed. +${reward} credits and +2 RP.`,"good");
+   s.objectiveProgress=0;
+ }
+ if(s.heat>=100){endGame(false,"Core temperature exceeded the facility limit.");return;}
+ if(s.pressure>=100){endGame(false,"Pressure exceeded the facility limit.");return;}
+ if(s.stability<=0){endGame(false,"Facility stability was lost.");return;}
+ if(s.levelSeconds<=0){
+   if(s.level>=20){endGame(true,"All 20 campaign levels completed. Facility secured.");return;}
+   s.level++;s.levelSeconds=60;s.credits+=12;s.rp+=2;
+   log(`LEVEL ${s.level} reached. Campaign reward delivered.`,"good");
+ }
+ render();
+}
+function renderSystems(){
+ $("systems").innerHTML=systems.map(x=>`
+ <div class="system">
+  <div class="system-top"><div class="system-name">${x.name}</div><div class="system-state" id="${x.id}State">ONLINE</div></div>
+  <div class="output"><span id="${x.id}Out">${x.out}</span><small style="font-size:13px;color:var(--muted)">%</small></div>
+  <div class="meter"><i id="${x.id}Bar"></i></div>
+  <div class="controls"><button data-system="${x.id}" data-delta="-10" aria-label="Decrease ${x.name}">−10</button><button data-system="${x.id}" data-delta="10" aria-label="Increase ${x.name}">+10</button></div>
+  <div class="system-note">${x.desc}</div>
+ </div>`).join("");
+ $("systems").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+   const sys=systems.find(x=>x.id===b.dataset.system);
+   if(s.paused||s.over)return;
+   const next=clamp(sys.out+Number(b.dataset.delta),0,100);
+   if(next!==sys.out){sys.out=next;log(`${sys.name} set to ${sys.out}%.`);render();}
+ }));
+}
+function renderUpgrades(){
+ $("upgrades").innerHTML=upgradeDefs.map(u=>{
+  const tier=s.upgrades[u.id],cost=(tier+1)*4;
+  return `<div class="upgrade"><div><h3>${u.name}</h3><p>${u.desc}</p><div class="tier">TIER ${tier}/${u.max}</div></div><button class="small" data-upgrade="${u.id}" ${tier>=u.max||s.rp<cost?"disabled":""}>${tier>=u.max?"MAX":`Upgrade · ${cost} RP`}</button></div>`;
+ }).join("");
+ $("upgrades").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+  const u=upgradeDefs.find(x=>x.id===b.dataset.upgrade),tier=s.upgrades[u.id],cost=(tier+1)*4;
+  if(tier<u.max&&s.rp>=cost){s.rp-=cost;s.upgrades[u.id]++;log(`${u.name} upgraded to tier ${tier+1}.`,"good");render();}
+ }));
+}
+function renderShop(){
+ $("shop").innerHTML=themes.map(t=>{
+  const owned=s.owned.includes(t.id),equipped=s.theme===t.id;
+  return `<div class="shopitem"><div><h3>${t.name}</h3><p>${t.cost===0?"Included theme":`${t.cost} credits`}</p></div><button class="small" data-theme="${t.id}" ${equipped?"disabled":(!owned&&s.credits<t.cost)?"disabled":""}>${equipped?"Equipped":owned?"Equip":`Buy · ${t.cost}`}</button></div>`;
+ }).join("");
+ $("shop").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+  const t=themes.find(x=>x.id===b.dataset.theme);
+  if(s.owned.includes(t.id)){s.theme=t.id;themeApply();log(`${t.name} equipped.`,"good");}
+  else if(s.credits>=t.cost){s.credits-=t.cost;s.owned.push(t.id);s.theme=t.id;themeApply();log(`${t.name} purchased and equipped.`,"good");}
+  render();
+ }));
+}
+function render(){
+ $("levelTop").textContent=s.level;$("creditsTop").textContent=fmt(s.credits);$("rpTop").textContent=fmt(s.rp);
+ const vals=[["heat",s.heat],["power",s.power],["pressure",s.pressure],["stability",s.stability]];
+ vals.forEach(([id,v])=>{
+  $(id+"Val").textContent=fmt(v);$(id+"Bar").style.width=clamp(v,0,100)+"%";
+  $(id+"Bar").style.background=id==="heat"?(v>75?"var(--red)":"var(--amber)"):id==="pressure"?(v>75?"var(--red)":"var(--amber)"):id==="stability"?(v<40?"var(--red)":"var(--green)"):"var(--accent)";
+ });
+ systems.forEach(x=>{
+  $(x.id+"Out").textContent=x.out;$(x.id+"Bar").style.width=x.out+"%";
+  $(x.id+"State").textContent=x.out===0?"STANDBY":x.out>=90?"HIGH OUTPUT":"ONLINE";
+ });
+ const obj=objectives[(s.level-1)%objectives.length];
+ $("objectiveTitle").textContent=obj.title;$("objectiveText").textContent=obj.text+" Complete its condition for 12 consecutive seconds to earn a bonus.";
+ $("objectiveBar").style.width=(s.objectiveProgress/12*100)+"%";
+ $("timeLeft").textContent=s.levelSeconds+"s";
+ $("clock").textContent=String(Math.floor(s.elapsed/60)).padStart(2,"0")+":"+String(s.elapsed%60).padStart(2,"0");
+ $("runStatus").textContent=s.over?(s.won?"CAMPAIGN COMPLETE":"FACILITY OFFLINE"):s.paused?"SIMULATION PAUSED":"SYSTEM ONLINE";
+ $("statusDot").style.background=s.over?"var(--red)":s.paused?"var(--amber)":"var(--green)";
+ $("pauseBtn").textContent=s.paused?"▶ Resume":"Ⅱ Pause";
+ $("purgeBtn").disabled=s.purgeUsed||s.over||s.paused;
+ $("purgeBtn").textContent=s.purgeUsed?"Purge used":"Emergency purge · 1 use";
+ const ei=eventInfo();$("eventTitle").textContent=ei[0];$("eventDesc").textContent=ei[1]+(s.eventLeft?` (${s.eventLeft}s remaining)`:"");
+ $("eventBox").className="eventbox "+(ei[2]?"good":"bad");
+ renderUpgrades();renderShop();renderLog();
+}
+function endGame(won,message){
+ s.over=true;s.won=won;s.paused=true;s.best=Math.max(s.best,s.level);
+ log(won?"CAMPAIGN COMPLETE.":"CAMPAIGN FAILED: "+message,won?"good":"bad");
+ save();
+ $("modalTitle").textContent=won?"Campaign complete!":"Facility offline";
+ $("modalText").textContent=message+` You reached level ${s.level}. Your best level this browser: ${s.best}.`;
+ $("modalOverlay").classList.add("show");render();
+}
+function save(){
+ try{s.systems=systems.map(x=>({id:x.id,out:x.out}));localStorage.setItem(saveKey,JSON.stringify(s));log("Campaign saved to this browser.","good");}
+ catch(e){log("Save failed: browser storage is unavailable.","warn");}
+}
+function load(){
+ try{const raw=localStorage.getItem(saveKey);if(!raw)return false;const data=JSON.parse(raw);
+  if(!data||typeof data!=="object"||!Array.isArray(data.owned)||!Array.isArray(data.log))return false;
+  const base=freshState();s={...base,...data,upgrades:{...base.upgrades,...data.upgrades}};
+  s.level=clamp(Number(s.level)||1,1,20);s.levelSeconds=clamp(Number(s.levelSeconds)||60,1,60);
+  s.credits=Math.max(0,Number(s.credits)||0);s.rp=Math.max(0,Number(s.rp)||0);
+  s.heat=clamp(Number(s.heat)||0,0,120);s.power=clamp(Number(s.power)||0,0,120);
+  s.pressure=clamp(Number(s.pressure)||0,0,120);s.stability=clamp(Number(s.stability)||0,0,100);
+  systems.forEach(x=>{const old=(data.systems||[]).find(y=>y.id===x.id);if(old)x.out=clamp(Number(old.out)||0,0,100);});
+  return true;
+ }catch(e){return false;}
+}
+function newCampaign(){
+ s=freshState();systems.forEach(x=>x.out=({coolant:65,containment:70,pressure:55,generator:65,ventilation:60,shield:55}[x.id]));
+ $("modalOverlay").classList.remove("show");themeApply();log("New campaign initialised.");render();
+}
+$("pauseBtn").addEventListener("click",()=>{if(s.over)return;s.paused=!s.paused;log(s.paused?"Simulation paused.":"Simulation resumed.");render();});
+$("purgeBtn").addEventListener("click",()=>{
+ if(s.purgeUsed||s.over||s.paused)return;
+ s.purgeUsed=true;s.heat=clamp(s.heat-20,0,120);s.pressure=clamp(s.pressure+8,0,120);s.power=clamp(s.power-10,0,120);
+ log("Emergency purge activated: heat reduced, pressure increased.","warn");render();
+});
+$("saveBtn").addEventListener("click",save);
+$("newRunBtn").addEventListener("click",()=>{
+ if(confirm("Start a new campaign? Your current run will be replaced."))newCampaign();
+});
+$("modalRestart").addEventListener("click",newCampaign);
+$("modalClose").addEventListener("click",()=>$("modalOverlay").classList.remove("show"));
+function askOrion(){
+ const q=$("aiInput").value.trim().toLowerCase();if(!q)return;
+ let answer;
+ if(q.includes("heat")||q.includes("temp"))answer=`Core temperature is ${fmt(s.heat)}. Coolant is at ${systems[0].out}% and ventilation is at ${systems[4].out}%.`;
+ else if(q.includes("power")||q.includes("energy"))answer=`Grid power is ${fmt(s.power)}. Generator output is ${systems[3].out}%.`;
+ else if(q.includes("pressure"))answer=`Pressure index is ${fmt(s.pressure)}. Pressure regulator output is ${systems[2].out}%.`;
+ else if(q.includes("stability")||q.includes("contain"))answer=`Facility stability is ${fmt(s.stability)}%. Containment output is ${systems[1].out}%.`;
+ else if(q.includes("help"))answer="Try asking about heat, power, pressure, stability or request a status report.";
+ else answer=`Facility report: temperature ${fmt(s.heat)}, power ${fmt(s.power)}, pressure ${fmt(s.pressure)}, stability ${fmt(s.stability)}. Level ${s.level}.`;
+ $("aiAnswer").textContent="ORION: "+answer;
+}
+$("askBtn").addEventListener("click",askOrion);
+$("aiInput").addEventListener("keydown",e=>{if(e.key==="Enter")askOrion();});
+renderSystems();
+if(load()){themeApply();log("Saved campaign restored.");}
+else{systems.forEach(x=>x.out=({coolant:65,containment:70,pressure:55,generator:65,ventilation:60,shield:55}[x.id]));log("REACTOR-01 boot sequence complete.");}
+render();
+timer=setInterval(simulate,1000);
+window.addEventListener("beforeunload",()=>{try{s.systems=systems.map(x=>({id:x.id,out:x.out}));localStorage.setItem(saveKey,JSON.stringify(s));}catch(e){}});
+})();
+</script>
+</body>
+</html>
